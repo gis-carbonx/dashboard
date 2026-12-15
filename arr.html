@@ -364,7 +364,7 @@ function parseSheet(csv){
     const luasAgro=luasAgroAT>0?luasAgroAT:aReg+aBPO,luasTemb=luasTembAU>0?luasTembAU:tReg+tMTL;
     rows.push({id,kth,petani,jk,prog,
       desa:str(raw['Desa']||''),dusun:str(colV(raw,keys,['dusun'],44)),
-      tglPartisipasi:parseDateStrict(tglPartisipasi),tglRealisasi:tglTanam,
+      tglPartisipasi:parseDateStrict(tglPartisipasi),thnPartisipasi:parseDate(tglPartisipasi)?.getFullYear()??null,tglRealisasi:tglTanam,
       luasAgroAT,luasTembAU,aReg,aBPO,tReg,tMTL,plantEvents:[],careEvents:[],tglRestore:tglTanam,
       luasAgro,luasTemb,luas:luasAgro+luasTemb,
       nominalStages,stages,
@@ -1724,10 +1724,12 @@ function render(){
     parseLog(logTxt);
     if(tgtTxt)parseTargetSheet(tgtTxt);
     const ys=new Set();
-    rows.forEach(r=>{if(r.tglPartisipasi)ys.add(r.tglPartisipasi.getFullYear());});
+    rows.forEach(r=>{if(r.thnPartisipasi)ys.add(r.thnPartisipasi);});
     Object.keys(targetData).forEach(y=>ys.add(+y));
+    const nowY=new Date().getFullYear();
+    ys.add(nowY);
     years=[...ys].sort((a,b)=>a-b);
-    currentYear=years.length?String(years[years.length-1]):'all';
+    currentYear=String(nowY);
     render();
   }catch(err){
     console.error('LOAD ERROR:',err);
