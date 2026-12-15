@@ -297,6 +297,7 @@ const fmtPct=v=>(+v||0).toLocaleString('id-ID',{minimumFractionDigits:1,maximumF
 const esc=x=>str(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function parseDate(s){return sheetDate(s,'mdy');}
+function parseDateStrict(s){return /[a-z]\s*$/i.test(str(s))?null:parseDate(s);}
 function pickCI(raw,keys,...names){
   const norm=s=>s.toString().trim().toLowerCase();
   const wanted=names.map(norm);
@@ -363,7 +364,7 @@ function parseSheet(csv){
     const luasAgro=luasAgroAT>0?luasAgroAT:aReg+aBPO,luasTemb=luasTembAU>0?luasTembAU:tReg+tMTL;
     rows.push({id,kth,petani,jk,prog,
       desa:str(raw['Desa']||''),dusun:str(colV(raw,keys,['dusun'],44)),
-      tglPartisipasi:parseDate(tglPartisipasi),tglRealisasi:tglTanam,
+      tglPartisipasi:parseDateStrict(tglPartisipasi),tglRealisasi:tglTanam,
       luasAgroAT,luasTembAU,aReg,aBPO,tReg,tMTL,plantEvents:[],careEvents:[],tglRestore:tglTanam,
       luasAgro,luasTemb,luas:luasAgro+luasTemb,
       nominalStages,stages,
