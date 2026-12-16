@@ -297,7 +297,6 @@ const fmtPct=v=>(+v||0).toLocaleString('id-ID',{minimumFractionDigits:1,maximumF
 const esc=x=>str(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function parseDate(s){return sheetDate(s,'mdy');}
-function parseDateStrict(s){return /[a-z]\s*$/i.test(str(s))?null:parseDate(s);}
 function pickCI(raw,keys,...names){
   const norm=s=>s.toString().trim().toLowerCase();
   const wanted=names.map(norm);
@@ -364,7 +363,7 @@ function parseSheet(csv){
     const luasAgro=luasAgroAT>0?luasAgroAT:aReg+aBPO,luasTemb=luasTembAU>0?luasTembAU:tReg+tMTL;
     rows.push({id,kth,petani,jk,prog,
       desa:str(raw['Desa']||''),dusun:str(colV(raw,keys,['dusun'],44)),
-      tglPartisipasi:parseDateStrict(tglPartisipasi),thnPartisipasi:parseDate(tglPartisipasi)?.getFullYear()??null,tglRealisasi:tglTanam,
+      tglPartisipasi:parseDate(tglPartisipasi),tglPartisipasiAsli:str(raw['Tgl_Partisipasi_Asli']||''),tglRealisasi:tglTanam,
       luasAgroAT,luasTembAU,aReg,aBPO,tReg,tMTL,plantEvents:[],careEvents:[],tglRestore:tglTanam,
       luasAgro,luasTemb,luas:luasAgro+luasTemb,
       nominalStages,stages,
@@ -1723,13 +1722,8 @@ function render(){
     parseSheet(arrSummaryCsv(csvTxt));
     parseLog(logTxt);
     if(tgtTxt)parseTargetSheet(tgtTxt);
-    const ys=new Set();
-    rows.forEach(r=>{if(r.thnPartisipasi)ys.add(r.thnPartisipasi);});
-    Object.keys(targetData).forEach(y=>ys.add(+y));
-    const nowY=new Date().getFullYear();
-    ys.add(nowY);
-    years=[...ys].sort((a,b)=>a-b);
-    currentYear=String(nowY);
+    years=arrYears(rows.map(r=>r.tglPartisipasiAsli),Object.keys(targetData).map(Number));
+    currentYear=String(new Date().getFullYear());
     render();
   }catch(err){
     console.error('LOAD ERROR:',err);

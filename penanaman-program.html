@@ -281,7 +281,7 @@ function parseSheet(csv){
     if(!prog)return;
     const _luasAgro=luasAgro>0?luasAgro:aReg+aBPO;
     const _luasTemb=luasTemb>0?luasTemb:tReg+tMTL;
-    sheetMap[id]={id,kth,desa,petani,jk,tglPartisipasi,luasAgro:_luasAgro,luasTemb:_luasTemb,prog,existingPlants:[],plantEvents:[],careEvents:[]};
+    sheetMap[id]={id,kth,desa,petani,jk,tglPartisipasi,tglPartisipasiAsli:str(raw['Tgl_Partisipasi_Asli']||''),luasAgro:_luasAgro,luasTemb:_luasTemb,prog,existingPlants:[],plantEvents:[],careEvents:[]};
   });
 }
 function parseTanam(csv){
@@ -332,14 +332,13 @@ function parseMonitoring(csv){
 }
 
 function setupFilterOptions(){
-  const yrs=new Set();
   const kthSet=new Set(),careSet=new Set();
   Object.values(sheetMap).forEach(r=>{
-    const d=parseDate(r.tglPartisipasi);if(d)yrs.add(d.getFullYear());
     if(r.kth&&r.kth.trim())kthSet.add(r.kth.trim());
     r.careEvents.forEach(e=>careSet.add(e.type));
   });
-  years=[...yrs].sort((a,b)=>a-b);
+  years=arrYears(Object.values(sheetMap).map(r=>r.tglPartisipasiAsli));
+  currentYear=String(new Date().getFullYear());
   kthNames=[...kthSet].sort((a,b)=>a.localeCompare(b));
   careTypeNames=[...careSet].sort((a,b)=>careRank(a)-careRank(b)||a.localeCompare(b));
 }
@@ -371,7 +370,8 @@ function matchesProg(r,f){
   return r.prog===PROG_FILTER_MAP[f];
 }
 function matchesTime(r){
-  return isAllTime()||inPeriod(parseDate(r.tglPartisipasi));
+  const d=parseDate(r.tglPartisipasi);
+  return !!d&&(isAllTime()||inPeriod(d));
 }
 function timeEnd(){
   const now=new Date();

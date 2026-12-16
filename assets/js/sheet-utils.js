@@ -84,7 +84,15 @@
   const ARR_STAGES = 11;
   for (let i = 1; i <= ARR_STAGES; i++) ARR_FIELDS.push("Insentif_T" + i);
   for (let i = 1; i <= ARR_STAGES; i++) ARR_FIELDS.push("Nominal_T" + i);
-  ARR_FIELDS.push("PupukPadat", "PupukCair", "tanggal_bpo", "insentifMTL", "tanggal_mtl", "dusun", "luas_agro", "luas_temb", "ENL", "ENP");
+  ARR_FIELDS.push("PupukPadat", "PupukCair", "tanggal_bpo", "insentifMTL", "tanggal_mtl", "dusun", "luas_agro", "luas_temb", "ENL", "ENP", "Tgl_Partisipasi_Asli");
+  const ARR_FLAGGED_DATE = /[a-z]\s*$/i;
+
+  function arrYears(dates, extra) {
+    const ys = new Set(extra || []);
+    (dates || []).forEach(function (s) { const d = sheetDate(s, "mdy"); if (d) ys.add(d.getFullYear()); });
+    ys.add(new Date().getFullYear());
+    return Array.from(ys).sort(function (a, b) { return a - b; });
+  }
   const TIPE = { AGR: "Agroforestri", TBW: "Tembawang" };
 
   function arrSummaryRows(csv) {
@@ -116,7 +124,7 @@
       const o = {
         "No": v(c.no), "Grid": v(c.grid), "KTH": v(c.kth), "Luas": v(c.luas), "Tipe": TIPE[kode] || kode, "Petani": v(c.petani),
         "Jenis Kelamin": sheetNum(v(c.l)) > 0 ? "Laki-laki" : sheetNum(v(c.p)) > 0 ? "Perempuan" : "",
-        "Desa": v(c.desa), "ID_Petak": id, "Tgl_Partisipasi": v(c.part), "Tgl_Realisasi": v(c.real),
+        "Desa": v(c.desa), "ID_Petak": id, "Tgl_Partisipasi": ARR_FLAGGED_DATE.test(v(c.part)) ? "" : v(c.part), "Tgl_Partisipasi_Asli": v(c.part), "Tgl_Realisasi": v(c.real),
         "Agro_Reg": v(c.aReg), "Agro_BPO": v(c.aBPO), "Temb_Reg": v(c.tReg), "Temb_MTL": v(c.tMTL), "link": v(c.link),
         "PupukPadat": v(c.padat), "PupukCair": v(c.cair), "tanggal_bpo": v(c.tglBPO), "insentifMTL": v(c.mtl), "tanggal_mtl": v(c.tglMTL),
         "dusun": v(c.dusun), "luas_agro": v(c.luasAgro), "luas_temb": v(c.luasTemb), "ENL": v(c.enl), "ENP": v(c.enp)
@@ -174,6 +182,7 @@
   window.ARR_TARGET_URL = ARR_TARGET_URL;
   window.arrSummaryRows = arrSummaryRows;
   window.arrSummaryCsv = arrSummaryCsv;
+  window.arrYears = arrYears;
   window.ACTIVITY_LOG_URL = LOG_URL;
   window.parseActivityLog = parseActivityLog;
   window.sheetDate = sheetDate;

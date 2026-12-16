@@ -228,7 +228,7 @@ function parseSheet(csv){
     if(!prog&&luasENL<=0&&luasENP<=0)return;
     const _luasAgro=luasAgro>0?luasAgro:aReg+aBPO;
     const _luasTemb=luasTemb>0?luasTemb:tReg+tMTL;
-    sheetMap[id]={id,kth,petani,jk,tglPartisipasi,tglRealisasi:tglTanam,aReg,aBPO,tReg,tMTL,luasAgro:_luasAgro,luasTemb:_luasTemb,luasENL,luasENP,prog,plantEvents:[],existingPlants:[],pupukDates:[]};
+    sheetMap[id]={id,kth,petani,jk,tglPartisipasi,tglPartisipasiAsli:str(raw['Tgl_Partisipasi_Asli']||''),tglRealisasi:tglTanam,aReg,aBPO,tReg,tMTL,luasAgro:_luasAgro,luasTemb:_luasTemb,luasENL,luasENP,prog,plantEvents:[],existingPlants:[],pupukDates:[]};
   });
 }
 function parseLog(csv){
@@ -937,11 +937,8 @@ function renderProgres(){
     parseLog(logTxt);
     if(tgtTxt)parseTargetSheet(tgtTxt);
     if(nurTxt)parseNursery(nurTxt);
-    const yrsData=new Set();
-    Object.values(sheetMap).forEach(r=>{const d=parseDate(r.tglPartisipasi);if(d)yrsData.add(d.getFullYear());});
-    Object.keys(targetData).forEach(y=>yrsData.add(+y));
-    years=[...yrsData].sort((a,b)=>a-b);
-    currentYear=years.length?String(years[years.length-1]):'all';
+    years=arrYears(Object.values(sheetMap).map(r=>r.tglPartisipasiAsli),Object.keys(targetData).map(Number));
+    currentYear=String(new Date().getFullYear());
     render();
     renderProgres();
     initSebaran().catch(e=>console.error('Peta sebaran gagal dimuat:',e));

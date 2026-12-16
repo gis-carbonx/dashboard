@@ -940,17 +940,11 @@ function computeTnMonthlySeries(year){
   return{labels:MN.map(m=>m.slice(0,3)),regCum,tanCum};
 }
 function populateTnYearSelect(){
-  const years=new Set();
-  Object.values(sheetMap).forEach(r=>{
-    const p=parseDate(r.tglPartisipasi);if(p)years.add(p.getFullYear());
-  });
-  getPlantedRowsAll().forEach(r=>{const d=parseDate(r.tglRealisasi);if(d)years.add(d.getFullYear());});
-  const list=[...years].sort((a,b)=>a-b);
+  const list=arrYears(Object.values(sheetMap).map(r=>r.tglPartisipasiAsli),getPlantedRowsAll().map(r=>parseDate(r.tglRealisasi)?.getFullYear()).filter(Boolean));
   const sel=document.getElementById('tnBulananYear');
   const cur=sel.value;
   sel.innerHTML=list.map(y=>`<option value="${y}">${y}</option>`).join('');
-  if(list.includes(+cur))sel.value=cur;
-  else if(list.length)sel.value=list[list.length-1];
+  sel.value=list.includes(+cur)?cur:new Date().getFullYear();
 }
 function renderTnChart(){
   const data=computeTnMonthlySeries(+$v('tnBulananYear')||new Date().getFullYear());
@@ -1072,9 +1066,7 @@ function getSelectedWeek(){
 }
 
 function populateYearDropdowns(){
-  const yrs=[...new Set(Object.values(sheetMap).map(r=>parseDate(r.tglPartisipasi)).filter(Boolean).map(d=>d.getFullYear()))];
-  Object.keys(targetData).forEach(y=>{if(!yrs.includes(+y))yrs.push(+y);});
-  yrs.sort();const cur=new Date().getFullYear();
+  const yrs=programYears(),cur=new Date().getFullYear();
   ['fYear','fMonthYear','fWeekYear','gBulananYear','gMingguanYear'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
     el.innerHTML=yrs.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');
@@ -1100,6 +1092,7 @@ function setPreset(p){
 }
 
 function parseDate(s){return sheetDate(s,'mdy');}
+function programYears(){return arrYears(Object.values(sheetMap).map(r=>r.tglPartisipasiAsli),Object.keys(targetData).map(Number));}
 function fmtDate(s){if(!s||!str(s))return'';const d=parseDate(s);return d?d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):s;}
 function yearOf(r){const d=parseDate(r.tglPartisipasi);return d?d.getFullYear():null;}
 
@@ -1112,7 +1105,7 @@ function rowInRangeField(row,field){
   if(currentPreset==='week'){const wk=getSelectedWeek();return wk?d>=wk.sat&&d<=wk.fri:false;}
   return false;
 }
-function rowInRange(row){return rowInRangeField(row,'tglPartisipasi');}
+function rowInRange(row){return !!parseDate(row.tglPartisipasi)&&rowInRangeField(row,'tglPartisipasi');}
 function rowsInMonth(yr,mo){return Object.values(sheetMap).filter(r=>{const d=parseDate(r.tglPartisipasi);return d&&d.getFullYear()===yr&&d.getMonth()===mo;});}
 function getActiveTarget(){
   if(currentPreset==='all'){let a=0,t=0,f=false;Object.values(targetData).forEach(td=>{a+=td.agro_utama||0;t+=td.temb_utama||0;f=true;});return f?{agro:a,temb:t}:{agro:null,temb:null};}
@@ -1189,6 +1182,7 @@ function parseSheet(csv){
     const petani=str(raw['Petani']||raw['F']||''),jk=str(raw['Jenis Kelamin']||raw['Jenis_Kelamin']||raw['G']||''),desa=str(raw['Desa']||raw['H']||'');
     const tglPartisipasi=str(raw['Tgl_Partisipasi']||raw['Tgl Partisipasi']||raw['J']||'');
     const tglRealisasi=str(raw['Tgl_Realisasi']||raw['Tgl Realisasi']||raw['K']||'');
+    const tglPartisipasiAsli=str(raw['Tgl_Partisipasi_Asli']||'');
     const aReg=num(raw['Agro_Reg']||raw['Agro Reg']||raw['L']||0),aBPO=num(raw['Agro_BPO']||raw['Agro BPO']||raw['M']||0);
     const tReg=num(raw['Temb_Reg']||raw['Temb Reg']||raw['N']||0),tMTL=num(raw['Temb_MTL']||raw['Temb MTL']||raw['O']||0);
     const link=str(raw['Link']||raw['link']||raw['Q']||'');
@@ -1213,7 +1207,7 @@ function parseSheet(csv){
     const _luasAgro = luasAgro>0 ? luasAgro : aReg+aBPO;
     const _luasTemb = luasTemb>0 ? luasTemb : tReg+tMTL;
     const luasAgroAT=luasAgro,luasTembAU=luasTemb;
-    sheetMap[id]={id,kth,grid,luas:_luasAgro+_luasTemb,tipe,petani,jk,desa,dusun,tglPartisipasi,tglRealisasi,aReg,aBPO,tReg,tMTL,luasAgro:_luasAgro,luasTemb:_luasTemb,luasAgroAT,luasTembAU,luasENL,luasENP,link,prog,nominalStages,pupukCair,pupukPadat,tglBPO,insentifMTL,tglMTL,plantEvents:[]};
+    sheetMap[id]={id,kth,grid,luas:_luasAgro+_luasTemb,tipe,petani,jk,desa,dusun,tglPartisipasi,tglPartisipasiAsli,tglRealisasi,aReg,aBPO,tReg,tMTL,luasAgro:_luasAgro,luasTemb:_luasTemb,luasAgroAT,luasTembAU,luasENL,luasENP,link,prog,nominalStages,pupukCair,pupukPadat,tglBPO,insentifMTL,tglMTL,plantEvents:[]};
   });
 }
 function parseLog(csv){
@@ -1681,8 +1675,7 @@ function onEnrWeekYearChange(){renderEnrChart();refreshEnrStrip();}
 function populateEnrWeekYear(){
   const sel=document.getElementById('enrChartWeekYear');
   if(sel.options.length)return;
-  const yrs=[...new Set(Object.values(sheetMap).map(r=>parseDate(r.tglPartisipasi)).filter(Boolean).map(d=>d.getFullYear()))].sort();
-  const cur=new Date().getFullYear();
+  const yrs=programYears(),cur=new Date().getFullYear();
   sel.innerHTML=yrs.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('');
   document.getElementById('enrChartWeekMonth').value=new Date().getMonth();
 }
@@ -1738,11 +1731,9 @@ function renderEnrStrip(rows,yrSel){
 }
 
 function populateEnrChartYear(){
-  const yrs=[...new Set(Object.values(sheetMap).map(r=>parseDate(r.tglPartisipasi)).filter(Boolean).map(d=>d.getFullYear()))].sort();
+  const yrs=programYears(),cur=new Date().getFullYear();
   const sel=document.getElementById('enrChartYear');
-  const cur=new Date().getFullYear();
   sel.innerHTML=yrs.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}</option>`).join('')+'<option value="all">Semua Tahun</option>';
-  if(!yrs.includes(cur)&&yrs.length)sel.value=yrs[yrs.length-1];
 }
 
 function renderEnrChart(){

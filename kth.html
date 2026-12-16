@@ -173,7 +173,7 @@ function parsePeserta(csv){
     const kth=str(pickCI(raw,keys,'KTH')).toLowerCase();
     const petani=str(pickCI(raw,keys,'Petani')).toLowerCase();
     const jk=str(pickCI(raw,keys,'Jenis Kelamin','Jenis_Kelamin')).toLowerCase();
-    if(!kth.includes('kth')||!petani||!jk||byName[petani])return;
+    if(!kth.includes('kth')||!petani||!jk||byName[petani]||!sheetDate(pickCI(raw,keys,'Tgl_Partisipasi'),'mdy'))return;
     byName[petani]=jk[0];
   });
   const list=Object.values(byName);
