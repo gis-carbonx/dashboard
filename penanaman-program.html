@@ -101,12 +101,12 @@ body{display:flex;flex-direction:column}
 .im-sum-val{font-size:22px;font-weight:800;color:var(--primary);line-height:1.15;margin-top:4px;white-space:nowrap}
 .im-sum-val small{font-size:12px;font-weight:700;color:var(--text-2);margin-left:3px}
 .im-sum-sub{font-size:10.5px;color:var(--text-2);margin-top:4px}
+.im-sum.im-sum-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kd-bars{display:flex;flex-direction:column;gap:4px;cursor:default}
+.kd-bar{height:11px;border-radius:3px;min-width:2px}
 .sb-row{display:grid;grid-template-columns:130px minmax(0,1fr) 120px;align-items:center;gap:14px;padding:7px 0}
 .sb-lbl{font-size:12px;font-weight:700;color:var(--text);line-height:1.3;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sb-lbl small{display:block;font-size:10.5px;font-weight:500;color:var(--text-3)}
-.sb-track{display:flex;height:26px;border-radius:5px;overflow:hidden;background:var(--border-lt);cursor:default}
-.sb-seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;flex-shrink:0}
-.sb-seg+.sb-seg{border-left:1px solid #fff}
 .sb-val{text-align:right;font-size:10.5px;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sb-val b{font-size:14px;font-weight:800;color:var(--primary)}
 .pg-wrap{align-self:stretch}
@@ -132,7 +132,7 @@ body{display:flex;flex-direction:column}
 .tt-row{display:flex;justify-content:space-between;gap:16px;font-size:11px;color:var(--text-2);padding:2px 0;font-variant-numeric:tabular-nums}
 .tt-row b{color:var(--text)}
 .tt-row small{font-size:10px;color:var(--text-3);margin-left:4px}
-@media (max-width:760px){.im-sum{grid-template-columns:1fr 1fr}.im-sum>div+div{border-left:0;padding-left:0}.sb-row{grid-template-columns:90px minmax(0,1fr);}.sb-row .sb-val{grid-column:2;text-align:left}}
+@media (max-width:760px){.im-sum,.im-sum.im-sum-3{grid-template-columns:1fr 1fr}.im-sum>div+div{border-left:0;padding-left:0}.sb-row{grid-template-columns:90px minmax(0,1fr);}.sb-row .sb-val{grid-column:2;text-align:left}}
 </style>
 </head>
 <body>
@@ -532,8 +532,7 @@ function genderHTML(s){
     <div class="pg-prog">${row('Agroforestri',s.jkAgro)}${row('Restorasi',s.jkTemb)}</div>`;
 }
 
-const ST_COLORS={both:'#356760',only:'#9DBFAE',lain:'#e8b48a',pupukOnly:'repeating-linear-gradient(135deg,#d08a4c 0 2px,#f6e6d4 2px 5px)',belum:'#EDE7D8'};
-const ST_FG={both:'#fff',only:'#3A342C',lain:'#3A342C',pupukOnly:'#3A342C',belum:'#6A665B'};
+const KD_COLORS={pre:'#B5BBA9',post:'#356760'};
 const VIZ_STATES=[['both','Ditanam & dipupuk'],['only','Hanya penanaman'],['lain','Intervensi lainnya'],['pupukOnly','Hanya pemupukan'],['belum','Belum diintervensi']];
 const luasOf=r=>PROG[r.prog].group==='agro'?r.luasAgro:r.luasTemb;
 const pctTxt=(a,b)=>b>0?(a/b*100).toLocaleString('id-ID',{maximumFractionDigits:1}):'0';
@@ -543,53 +542,61 @@ function rowStatus(r,end){
   const t=tanamUpTo(r,end).length>0,p=pupukDates(r.id,end).length>0,c=careUpTo(r,end).length>0;
   return t&&p?'both':t?'only':c?'lain':p?'pupukOnly':'belum';
 }
-function tally(list){
-  const o={reg:0,n:0};
-  VIZ_STATES.forEach(([k])=>{o[k]=0;o[k+'N']=0;});
-  list.forEach(x=>{o.reg+=x.luas;o.n++;o[x.key]+=x.luas;o[x.key+'N']++;});
-  o.int=o.both+o.only+o.lain+o.pupukOnly;
+const fmtKd=v=>(+v||0).toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1});
+const signed=(v,f)=>(v>0?'+':'')+f(v);
+function densityStats(list,end){
+  const o={n:list.length,base:0,noPre:0,luas:0,pre:0,tanam:0};
+  list.forEach(r=>{
+    const luas=luasOf(r),pre=r.existingPlants.reduce((a,p)=>a+p.count,0);
+    if(luas<=0)return;
+    o.base++;o.luas+=luas;o.pre+=pre;o.tanam+=sumPlants(tanamUpTo(r,end));
+    if(pre<=0)o.noPre++;
+  });
+  o.dPre=o.luas>0?o.pre/o.luas:0;
+  o.dPost=o.luas>0?(o.pre+o.tanam)/o.luas:0;
   return o;
 }
-function tipHTML(title,o){
-  return`<div class="tt-head"><strong>${esc(title)}</strong> &middot; ${fmt(o.reg)} ha &middot; ${fmtInt(o.n)} petak</div>`
-    +VIZ_STATES.map(([k,l])=>`<div class="tt-row"><span><i class="sw" style="background:${ST_COLORS[k]}"></i>${l}</span><span><b>${fmt(o[k])} ha</b><small>${pctTxt(o[k],o.reg)}% &middot; ${fmtInt(o[k+'N'])} petak</small></span></div>`).join('');
-}
-function sbRow(key,label,sub,o){
-  vizTip[key]=tipHTML(label,o);
-  const segs=VIZ_STATES.map(([k])=>{
-    const w=o.reg>0?o[k]/o.reg*100:0;
-    if(w<=0)return'';
-    return`<div class="sb-seg" style="width:${w}%;background:${ST_COLORS[k]};color:${ST_FG[k]}">${w>=9?`${pctTxt(o[k],o.reg)}%`:''}</div>`;
-  }).join('');
+function kdRow(key,label,o,max){
+  const w=v=>max>0?v/max*100:0;
+  const sub=`<small>${fmtInt(o.base)} petak &middot; ${fmt(o.luas)} ha</small>`;
+  vizTip[key]=`<div class="tt-head"><strong>${esc(label)}</strong> &middot; ${fmt(o.luas)} ha &middot; ${fmtInt(o.base)} petak</div>`
+    +`<div class="tt-row"><span><i class="sw" style="background:${KD_COLORS.pre}"></i>Sebelum project</span><span><b>${fmtKd(o.dPre)} tanaman/ha</b><small>${fmtInt(o.pre)} tanaman existing</small></span></div>`
+    +`<div class="tt-row"><span><i class="sw" style="background:${KD_COLORS.post}"></i>Setelah intervensi</span><span><b>${fmtKd(o.dPost)} tanaman/ha</b><small>+${fmtInt(o.tanam)} tanaman ditanam</small></span></div>`
+    +(o.noPre?`<div class="tt-row"><span>Tanpa data tanaman existing</span><span>${fmtInt(o.noPre)} petak</span></div>`:'');
   return`<div class="sb-row">
-    <div class="sb-lbl">${esc(label)}<small>${sub}</small></div>
-    <div class="sb-track" data-tip="${esc(key)}">${segs}</div>
-    <div class="sb-val"><b>${fmt(o.int)}</b> / ${fmt(o.reg)} ha</div>
+    <div class="sb-lbl">${esc(label)}${sub}</div>
+    <div class="kd-bars" data-tip="${esc(key)}"><div class="kd-bar" style="width:${w(o.dPre)}%;background:${KD_COLORS.pre}"></div><div class="kd-bar" style="width:${w(o.dPost)}%;background:${KD_COLORS.post}"></div></div>
+    <div class="sb-val">${fmtKd(o.dPre)} &rarr; <b>${fmtKd(o.dPost)}</b></div>
   </div>`;
 }
 
 function renderViz(){
   const wrap=document.getElementById('vizWrap');if(!wrap)return;
-  const end=timeEnd();
-  const items=getFilteredRows().map(r=>({luas:luasOf(r),grp:PROG[r.prog].group,key:rowStatus(r,end)}));
+  const end=timeEnd(),rows=getFilteredRows();
   vizTip={};
-  const all=tally(items);
-  if(!items.length){
-    wrap.innerHTML=`<div class="card chart-card"><div class="chart-title">Status Intervensi Lahan</div><div class="viz-empty">Tidak ada lahan yang cocok dengan filter.</div></div>`;
+  const all=densityStats(rows,end);
+  if(!all.base){
+    wrap.innerHTML=`<div class="card chart-card"><div class="chart-title">Kepadatan Tanaman</div><div class="viz-empty">Tidak ada lahan yang cocok dengan filter.</div></div>`;
     return;
   }
-  const progRows=[['agro','Agroforestri'],['temb','Restorasi']].map(([g,l])=>{
-    const o=tally(items.filter(x=>x.grp===g));
-    return o.n?sbRow('prog-'+g,l,`${fmtInt(o.n)} petak`,o):'';
-  }).join('');
+  const parts=[['agro','Agroforestri'],['temb','Restorasi']].map(([g,l])=>[g,l,densityStats(rows.filter(r=>PROG[r.prog].group===g),end)]).filter(([,,o])=>o.base);
+  const gaps=parts.filter(([,,o])=>o.noPre).map(([,l,o])=>`${fmtInt(o.noPre)} dari ${fmtInt(o.base)} petak ${l.toLowerCase()}`);
+  const max=Math.max(...parts.map(([,,o])=>o.dPost));
+  const diff=all.dPost-all.dPre;
+  const sum=(lbl,sw,val,sub)=>`<div>
+        <div class="im-sum-lbl">${sw?`<i class="sw" style="background:${sw}"></i>`:''}${lbl}</div>
+        <div class="im-sum-val">${val}<small>tanaman/ha</small></div>
+        <div class="im-sum-sub">${sub}</div></div>`;
   wrap.innerHTML=`
     <div class="card chart-card">
-      <div class="chart-title">Status Intervensi Lahan</div>
-      <div class="im-sum">${VIZ_STATES.map(([k,l])=>`<div>
-        <div class="im-sum-lbl"><i class="sw" style="background:${ST_COLORS[k]}"></i>${l}</div>
-        <div class="im-sum-val">${fmt(all[k])}<small>ha</small></div>
-        <div class="im-sum-sub">${pctTxt(all[k],all.reg)}% &middot; ${fmtInt(all[k+'N'])} petak</div></div>`).join('')}</div>
-      ${progRows}
+      <div class="chart-title">Kepadatan Tanaman</div>
+      <div class="im-sum im-sum-3">
+        ${sum('Sebelum project',KD_COLORS.pre,fmtKd(all.dPre),`${fmtInt(all.pre)} tanaman existing`)}
+        ${sum('Setelah intervensi',KD_COLORS.post,fmtKd(all.dPost),`+${fmtInt(all.tanam)} tanaman ditanam project`)}
+        ${sum('Perubahan','',signed(diff,fmtKd),all.dPre>0?`${signed(diff,v=>pctTxt(v,all.dPre))}% dari kondisi awal`:'')}
+      </div>
+      ${parts.map(([g,l,o])=>kdRow('kd-'+g,l,o,max)).join('')}
+      ${gaps.length?`<div class="chart-foot">Catatan: ${gaps.join(' dan ')} belum memiliki data tanaman existing di Log Monitoring sehingga dihitung 0 tanaman sebelum project. Kepadatan sebelum project dapat lebih rendah, dan perubahannya lebih besar, daripada kondisi sebenarnya.</div>`:''}
     </div>`;
 }
 
